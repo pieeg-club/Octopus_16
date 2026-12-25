@@ -4,7 +4,8 @@
 
 **16 channels of EEG in a coin-sized sensor.**
 
-Dry pogo-pin electrodes, two TI ADS131M08 converters and Bluetooth LE, on a 26 mm board.
+Dry pogo-pin electrodes, two TI ADS131M08 converters and Bluetooth LE, on a 26 mm board.<br>
+PiEEG-server · Windows app · Python SDK
 
 [📖 Documentation](https://docs.pieeg.com/hardware/devices/Octopus_16/) ·
 [🚀 How to Start](https://docs.pieeg.com/hardware/devices/Octopus_16/setup/) ·
@@ -22,6 +23,130 @@ Dry pogo-pin electrodes, two TI ADS131M08 converters and Bluetooth LE, on a 26 m
 > [!CAUTION]
 > **Power bank only while worn.** The board has **no isolation** from its power supply. Never wear it while it's plugged into a computer or a wall charger. USB from a computer is only for flashing, with the board off the head. Read the [Safety page](https://docs.pieeg.com/hardware/devices/Octopus_16/safety/) and the [liability notice](https://pieeg.com/liability/).
 
+## Software for Octopus 16
+
+There are three ways to use the board.
+
+| | [1. PiEEG-server](#1-pieeg-server) | [2. Windows app](#2-windows-app) | [3. Python SDK](#3-python-sdk) |
+|---|---|---|---|
+| **Best for** | Feeding live data to other programs, or watching in a browser | Seeing and recording EEG in a window | Writing your own Python code |
+| **Coding** | None to watch, a little to use the data | None | Python |
+| **You get** | Live dashboard, WebSocket data | Live channels, spectrum, sensor map and recording | Live plots, recording scripts, raw data |
+| **Works on** | Windows 10 and 11 | Windows 10 and 11 | Computers with Python and Bluetooth |
+| **Install** | Comes with the Windows app | Installer (.exe) | `pip install` |
+
+No install at all: use [PiEEG Cloud or octoBridge](#in-the-browser) in Chrome or Edge.
+
+Only one program can connect to the board at a time.
+
+## Prepare the board
+
+1. **Mount the XIAO ESP32-S3** on the Octopus 16 so the `5V / GND / 3V3` labels line up, and clip on the BLE antenna.
+2. **Flash the firmware once** at [octobridge.pieeg.com/flash](https://octobridge.pieeg.com/flash) (Chrome or Edge, USB-C **data** cable, board off the head). It then appears as `Octopus-16-XXXX`.
+3. **Power** the XIAO from a small **power bank**. The LED blinks slowly while it waits.
+4. **Put it on** over **Pz** (top-back of the head), press it straight down, hold it with a strap.
+5. **Connect** with one of the programs below, close your eyes and watch alpha rise.
+
+> [!IMPORTANT]
+> A XIAO mounted **180° the wrong way** still flashes and shows up on Bluetooth, but sends **no EEG data** (the LED fast double-blinks). Check the `5V / GND / 3V3` labels line up.
+
+<img src="https://raw.githubusercontent.com/pieeg-club/PiEEG-docs/main/public/images/hardware/2026/10/octopus16_xiao_mounted.jpg" alt="XIAO ESP32-S3 mounted the right way round, with the antenna" width="420">
+
+Full walkthrough: **[docs.pieeg.com → Octopus 16 → How to Start](https://docs.pieeg.com/hardware/devices/Octopus_16/setup/)**
+
+## 1. PiEEG-server
+
+The server reads the board over Bluetooth and passes the live data on. For Octopus 16 it comes **inside the [Windows app](#2-windows-app)**, so there is nothing else to install.
+
+1. Install the Windows app and connect your board.
+2. Keep the app open.
+3. To watch in a browser, open **http://localhost:1617/?device=octopus16** and click **Connect**.
+
+> [!NOTE]
+> The `pip install pieeg-server` version does not support Octopus 16 yet.
+
+### Use the live data in your own program
+
+While the app is open, every sample is sent as JSON over a WebSocket on port 1616 (`pip install websockets`):
+
+```python
+import asyncio, json, websockets
+
+async def main():
+    async with websockets.connect("ws://127.0.0.1:1616") as ws:
+        async for message in ws:
+            frame = json.loads(message)
+            if "n" in frame:               # skip status messages
+                print(frame["channels"])   # 16 values in microvolts
+
+asyncio.run(main())
+```
+
+If port 1616 is already in use, the app takes the next free one: 1626, 1636 and so on. The browser page is always one number higher.
+
+More about the server: [PiEEG-server](https://github.com/pieeg-club/PiEEG-server).
+
+## 2. Windows app
+
+See and record all 16 channels in one window. No browser and no Python needed.
+
+![Start in four steps, then see the live data](images/octopus16-windows-easy-start.png)
+
+### Install
+
+1. Download **[PiEEG-Setup-0.52.3.exe](https://github.com/pieeg-club/Octopus_16/releases/download/v0.52.3/PiEEG-Setup-0.52.3.exe)** (64-bit Windows 10 or 11).
+2. Run it. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. This appears because the installer is not code-signed.
+
+### Start
+
+1. Power Octopus 16 from a **power bank**, and turn on Bluetooth on the computer.
+2. Open **PiEEG** and choose **Octopus 16**.
+3. Press **Search for boards** and pick yours.
+4. Press **Connect**.
+
+The round map shows the 16 pins of the sensor, not the whole head.
+
+Press **Record** to save a CSV file. **File > Open recordings folder** shows your files.
+
+No board yet? Choose **Demo signal**.
+
+## 3. Python SDK
+
+The scripts in this repository read the board directly over Bluetooth. Close the app before you run them.
+
+```bash
+pip install bleak matplotlib numpy scipy openpyxl pandas
+
+python GUI/SDK_Data_Visual.py                    # live 16 channels + heatmap + FFT
+python GUI/SDK_Data_Visual.py --save data.csv    # also save to CSV
+python GUI/SDK_Data_Visual.py --notch 60         # 60 Hz mains (default 50)
+python GUI/SDK_Data_Visual.py --demo             # synthetic data, no board
+
+python Dataset/Visualisation.py --duration 30 --out session.xlsx   # record raw data to Excel
+```
+
+| Script | What it does |
+|---|---|
+| [`GUI/SDK_Data_Visual.py`](GUI/SDK_Data_Visual.py) | Live view of all 16 channels with heatmap and FFT, can save to CSV |
+| [`Dataset/Visualisation.py`](Dataset/Visualisation.py) | Record raw data to Excel |
+| [`Dataset/FFT.py`](Dataset/FFT.py) | Plot the spectrum of one channel from a saved file |
+
+The scripts find the board by its Bluetooth **service UUID**, so they work whatever name it advertises. [Python SDK demo video](https://www.youtube.com/watch?v=OMOJHC0NXXE).
+
+## In the browser
+
+Nothing to install. Open these in Chrome or Edge.
+
+| | Best for |
+|---|---|
+| **[PiEEG Cloud](https://cloud.pieeg.com)** | Dashboards, spectra, experiences, Buddy AI. Choose **PiEEG Devices** → **Octopus 16** |
+| **[octoBridge](https://octobridge.pieeg.com/connect)** | Classrooms, block programs, the [OctoBio Kit](https://docs.pieeg.com/hardware/devices/OctoBio_Kit/) |
+| **[JavaScript SDK](https://docs.pieeg.com/software/api/javascript-sdk/)** | Your own web app: `eeg.connectBLE({ device: 'octopus-16' })` |
+
+<img src="https://raw.githubusercontent.com/pieeg-club/PiEEG-docs/main/public/images/hardware/2026/10/octopus16_cloud.jpg" alt="Choosing Octopus 16 in the PiEEG Cloud Session Lobby" width="600">
+
+# Hardware
+
 ## At a glance
 
 | | |
@@ -34,7 +159,7 @@ Dry pogo-pin electrodes, two TI ADS131M08 converters and Bluetooth LE, on a 26 m
 | **Controller** | Seeed Studio XIAO ESP32-S3 (not included) |
 | **Wireless** | Bluetooth LE 5, appears as `Octopus-16-XXXX` |
 | **Power** | Small 5 V power bank, ≤ 2 A, via the XIAO's USB-C |
-| **Software** | [PiEEG Cloud](https://cloud.pieeg.com), [octoBridge](https://octobridge.pieeg.com/), JavaScript SDK, Python SDK (this repo) |
+| **Software** | [PiEEG-server](#1-pieeg-server), [Windows app](#2-windows-app), [Python SDK](#3-python-sdk), [PiEEG Cloud, octoBridge, JavaScript SDK](#in-the-browser) |
 
 ## How it works
 
@@ -43,6 +168,7 @@ Dry pogo-pin electrodes, two TI ADS131M08 converters and Bluetooth LE, on a 26 m
  (16 ch + REF + GND)                     ▲            │
                                          │            ├ cloud.pieeg.com
                  5 V power bank ─────────┘            ├ octobridge.pieeg.com
+                                                      ├ PiEEG for Windows
                                                       ├ JavaScript SDK
                                                       └ Python SDK
 ```
@@ -50,21 +176,6 @@ Dry pogo-pin electrodes, two TI ADS131M08 converters and Bluetooth LE, on a 26 m
 Because the reference and ground are **inside the same cluster** as the 16 signal pins, no ear clips or distant electrodes are needed. The whole montage sits on one spot of the scalp.
 
 <img src="https://raw.githubusercontent.com/pieeg-club/PiEEG-docs/main/public/images/hardware/2026/10/octopus16_top.jpg" alt="Octopus 16, top side with XIAO sockets" width="280"> <img src="https://raw.githubusercontent.com/pieeg-club/PiEEG-docs/main/public/images/hardware/2026/10/octopus16_pins.jpg" alt="Octopus 16, pogo-pin side" width="280">
-
-## Quick start
-
-1. **Mount the XIAO ESP32-S3** on the Octopus 16 so the `5V / GND / 3V3` labels line up, and clip on the BLE antenna.
-2. **Flash the firmware once** at [octobridge.pieeg.com/flash](https://octobridge.pieeg.com/flash) (Chrome or Edge, USB-C **data** cable, board off the head). It then appears as `Octopus-16-XXXX`.
-3. **Power** the XIAO from a small **power bank**. The LED blinks slowly while it waits.
-4. **Connect** in [cloud.pieeg.com](https://cloud.pieeg.com) → **PiEEG Devices** → **Octopus 16**, or in [octobridge.pieeg.com](https://octobridge.pieeg.com/connect).
-5. **Put it on** over **Pz** (top-back of the head), press it straight down, hold it with a strap, close your eyes and watch alpha rise.
-
-> [!IMPORTANT]
-> A XIAO mounted **180° the wrong way** still flashes and shows up on Bluetooth, but sends **no EEG data** (the LED fast double-blinks). Check the `5V / GND / 3V3` labels line up.
-
-<img src="https://raw.githubusercontent.com/pieeg-club/PiEEG-docs/main/public/images/hardware/2026/10/octopus16_xiao_mounted.jpg" alt="XIAO ESP32-S3 mounted the right way round, with the antenna" width="420">
-
-Full walkthrough: **[docs.pieeg.com → Octopus 16 → How to Start](https://docs.pieeg.com/hardware/devices/Octopus_16/setup/)**
 
 ## Wearing it
 
@@ -78,6 +189,39 @@ Full walkthrough: **[docs.pieeg.com → Octopus 16 → How to Start](https://doc
 | Forehead | Fp1, Fp2 | Blinks and eye movement |
 
 Part the hair under the cluster and press the board **straight down**. Good contact on all 18 pins is the biggest factor in signal quality.
+
+## Pogo pin care
+
+- Clean the pin tips with isopropyl alcohol (IPA > 90%) and blow out dust with compressed air.
+- Press the board **straight down** (90°). Never push or tilt the pins sideways under pressure.
+- **Stuck pin:** a drop of IPA into the barrel, gently work the plunger with a non-metal tool, let it dry fully.
+- **Never use oil or grease.** It attracts dirt and ruins the contact.
+
+# Data and firmware
+
+## Example signals
+
+**Blinking test**, sensor over Fp (raw and band-pass filtered)
+
+<img src="https://raw.githubusercontent.com/pieeg-club/PiEEG-docs/main/public/images/hardware/2026/10/octopus16_blink.png" alt="Blink test with Octopus 16 over Fp" width="650">
+
+**Alpha test**, eyes closed, sensor over Pz
+
+<img src="https://raw.githubusercontent.com/pieeg-club/PiEEG-docs/main/public/images/hardware/2026/10/octopus16_alpha.jpg" alt="Alpha test with Octopus 16 over Pz" width="650">
+
+**Datasets** in [`Dataset`](Dataset): `Blinking_Fp.xlsx`, `closed_eys_Pz.xlsx`, `open_yeys_Pz.xlsx` (16 channels, ~10 s each, raw ADC counts). [`FFT.py`](Dataset/FFT.py) plots the spectrum of one channel.
+
+## BLE protocol
+
+| | |
+|---|---|
+| Service | `4fafc201-1fb5-459e-8fcc-c5c9c331914b` |
+| Data (notify) | `beb5483e-36e1-4688-b7f5-ea07361b26a8` |
+| Command (write + notify) | `c0de0001-36e1-4688-b7f5-ea07361b26a8` (ADC register bridge) |
+| Packet | 51 bytes: `0xA0` · counter · ADC1 ch 1–8 (8 × 3 B) · ADC2 ch 9–16 (8 × 3 B) · `0xC0` |
+| µV | `raw × (1.2 / 4 / 8388607) × 1e6` ≈ 0.0358 µV per count |
+
+Details: [Specification](https://docs.pieeg.com/hardware/devices/Octopus_16/specification/).
 
 ## Firmware
 
@@ -95,63 +239,6 @@ Part the hair under the cluster and press the board **straight down**. Good cont
 | Solid | Connected and streaming |
 | Fast double-blink | ADC not detected: check the XIAO orientation |
 
-## Software
-
-| | Best for | Install |
-|---|---|---|
-| **[PiEEG Cloud](https://cloud.pieeg.com)** | Dashboards, spectra, experiences, Buddy AI | None (Chrome / Edge) |
-| **[octoBridge](https://octobridge.pieeg.com/)** | Classrooms, block programs, the [OctoBio Kit](https://docs.pieeg.com/hardware/devices/OctoBio_Kit/) | None (Chrome / Edge) |
-| **[JavaScript SDK](https://docs.pieeg.com/software/api/javascript-sdk/)** | Your own web app: `eeg.connectBLE({ device: 'octopus-16' })` | One script |
-| **Python SDK** (this repo) | Live view with heatmap and FFT, recording to Excel | `pip install bleak` |
-
-<img src="https://raw.githubusercontent.com/pieeg-club/PiEEG-docs/main/public/images/hardware/2026/10/octopus16_cloud.jpg" alt="Choosing Octopus 16 in the PiEEG Cloud Session Lobby" width="600">
-
-### Python SDK
-
-```bash
-pip install bleak matplotlib numpy scipy openpyxl pandas
-
-python GUI/SDK_Data_Visual.py                    # live 16 channels + heatmap + FFT
-python GUI/SDK_Data_Visual.py --save data.csv    # also save to CSV
-python GUI/SDK_Data_Visual.py --notch 60         # 60 Hz mains (default 50)
-python GUI/SDK_Data_Visual.py --demo             # synthetic data, no board
-
-python Dataset/Visualisation.py --duration 30 --out session.xlsx   # record raw data to Excel
-```
-
-The scripts find the board by its Bluetooth **service UUID**, so they work whatever name it advertises. [Python SDK demo video](https://www.youtube.com/watch?v=OMOJHC0NXXE).
-
-### BLE protocol
-
-| | |
-|---|---|
-| Service | `4fafc201-1fb5-459e-8fcc-c5c9c331914b` |
-| Data (notify) | `beb5483e-36e1-4688-b7f5-ea07361b26a8` |
-| Command (write + notify) | `c0de0001-36e1-4688-b7f5-ea07361b26a8` (ADC register bridge) |
-| Packet | 51 bytes: `0xA0` · counter · ADC1 ch 1–8 (8 × 3 B) · ADC2 ch 9–16 (8 × 3 B) · `0xC0` |
-| µV | `raw × (1.2 / 4 / 8388607) × 1e6` ≈ 0.0358 µV per count |
-
-Details: [Specification](https://docs.pieeg.com/hardware/devices/Octopus_16/specification/).
-
-## Example signals
-
-**Blinking test**, sensor over Fp (raw and band-pass filtered)
-
-<img src="https://raw.githubusercontent.com/pieeg-club/PiEEG-docs/main/public/images/hardware/2026/10/octopus16_blink.png" alt="Blink test with Octopus 16 over Fp" width="650">
-
-**Alpha test**, eyes closed, sensor over Pz
-
-<img src="https://raw.githubusercontent.com/pieeg-club/PiEEG-docs/main/public/images/hardware/2026/10/octopus16_alpha.jpg" alt="Alpha test with Octopus 16 over Pz" width="650">
-
-**Datasets** in [`Dataset`](Dataset): `Blinking_Fp.xlsx`, `closed_eys_Pz.xlsx`, `open_yeys_Pz.xlsx` (16 channels, ~10 s each, raw ADC counts). [`FFT.py`](Dataset/FFT.py) plots the spectrum of one channel.
-
-## Pogo pin care
-
-- Clean the pin tips with isopropyl alcohol (IPA > 90%) and blow out dust with compressed air.
-- Press the board **straight down** (90°). Never push or tilt the pins sideways under pressure.
-- **Stuck pin:** a drop of IPA into the barrel, gently work the plunger with a non-metal tool, let it dry fully.
-- **Never use oil or grease.** It attracts dirt and ruins the contact.
-
 ## What's in this repository
 
 | Folder | Content |
@@ -159,7 +246,7 @@ Details: [Specification](https://docs.pieeg.com/hardware/devices/Octopus_16/spec
 | [`Framework`](Framework) | ADS131M08 driver, Arduino sketches for XIAO ESP32-S3 and ESP32-C3 |
 | [`GUI`](GUI) | `SDK_Data_Visual.py`: live 16-channel view with heatmap and FFT |
 | [`Dataset`](Dataset) | Blink and alpha recordings, recorder and FFT scripts |
-| [`images`](images) | Images used in the original README |
+| [`images`](images) | Images |
 
 ## Documentation
 
