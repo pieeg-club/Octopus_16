@@ -1,6 +1,3 @@
-<div align="center">
-
-<img src="https://raw.githubusercontent.com/pieeg-club/PiEEG-docs/main/public/images/hardware/2026/10/octopus16_logo.jpg" alt="Octopus 16" width="360">
 
 **16 channels of EEG in a coin-sized sensor.**
 
