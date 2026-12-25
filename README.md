@@ -1,4 +1,4 @@
-
+<div align="center">
 **16 channels of EEG in a coin-sized sensor.**
 
 Dry pogo-pin electrodes, two TI ADS131M08 converters and Bluetooth LE, on a 26 mm board.<br>
